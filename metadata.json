@@ -1,0 +1,6 @@
+{
+  "name": "OmniGrow",
+  "description": "Intake-form-first CRM, fee invoicing, booking, and CSV import workspace for South African & Ugandan schools and salons.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

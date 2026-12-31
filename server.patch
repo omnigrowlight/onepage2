@@ -1,0 +1,184 @@
+--- /mnt/user-data/uploads/server.ts	2026-12-30 14:24:57.576148000 +0000
++++ server.ts	2026-12-30 14:31:30.062480588 +0000
+@@ -1438,8 +1438,44 @@
+   const TENANT_ID_RE = /^ten_[a-zA-Z0-9_-]{3,48}$/;
+   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+ 
+-  // Ephemeral signing/session state held strictly in memory
+-  const activeSessions = new Map<string, { user: SessionUser; expiresAt: number }>();
++  // Sessions survive restarts. Only SHA-256 token hashes are written to disk.
++  type SessionRecord = { user: SessionUser; expiresAt: number; credential: string };
++  const SESSIONS_PATH = path.resolve(SAAS_DATA_DIR, 'sessions.json');
++  const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
++
++  function loadSessions(): Map<string, SessionRecord> {
++    try {
++      const rows = JSON.parse(fs.readFileSync(SESSIONS_PATH, 'utf8')) as [string, SessionRecord][];
++      return new Map(rows.filter(([, r]) => r.expiresAt > Date.now()));
++    } catch {
++      return new Map();
++    }
++  }
++
++  const activeSessions = loadSessions();
++
++  function saveSessions(): void {
++    try {
++      fs.mkdirSync(SAAS_DATA_DIR, { recursive: true });
++      fs.writeFileSync(`${SESSIONS_PATH}.tmp`, JSON.stringify([...activeSessions]), { mode: 0o600 });
++      fs.renameSync(`${SESSIONS_PATH}.tmp`, SESSIONS_PATH);
++    } catch (err) {
++      console.error('Could not save sessions:', err);
++    }
++  }
++
++  // Changes when the password behind a session changes, which ends that session.
++  // Returns null when the account may no longer sign in.
++  function sessionCredential(user: SessionUser): string | null {
++    const store = loadSaasStore();
++    if (user.id === 'usr_super_admin') {
++      return hashToken(getEnvSuperAdminPasscode() || store.superAdmin?.passwordHash || '');
++    }
++    const account = store.users.find((u) => u.id === user.id);
++    const tenant = store.tenants.find((t) => t.id === user.tenantId);
++    if (!account || account.status !== 'active' || !tenant || tenant.status === 'suspended') return null;
++    return hashToken(account.passwordHash || '');
++  }
+ 
+   function getEnvSuperAdminPasscode(): string {
+     return (process.env.SUPER_ADMIN_PASSCODE || '').trim();
+@@ -1963,7 +1999,12 @@
+       if (rec.expiresAt < now) activeSessions.delete(tok);
+     }
+     const token = crypto.randomBytes(32).toString('hex');
+-    activeSessions.set(token, { user, expiresAt: now + SESSION_TTL_MS });
++    activeSessions.set(hashToken(token), {
++      user,
++      expiresAt: now + SESSION_TTL_MS,
++      credential: sessionCredential(user) ?? '',
++    });
++    saveSessions();
+     return token;
+   }
+ 
+@@ -1972,10 +2013,12 @@
+     if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+     const token = authHeader.slice(7).trim();
+     if (!token) return null;
+-    const rec = activeSessions.get(token);
++    const key = hashToken(token);
++    const rec = activeSessions.get(key);
+     if (!rec) return null;
+-    if (rec.expiresAt < Date.now()) {
+-      activeSessions.delete(token);
++    if (rec.expiresAt < Date.now() || sessionCredential(rec.user) !== rec.credential) {
++      activeSessions.delete(key);
++      saveSessions();
+       return null;
+     }
+     return rec.user;
+@@ -2110,6 +2153,12 @@
+       detail: 'Enabled Super Admin password lock from Platform Settings.',
+     });
+     saveSaasStore(store);
++    // Keep the admin who just set the password signed in; other admin sessions end.
++    const current = activeSessions.get(hashToken(String(req.headers.authorization).slice(7).trim()));
++    if (current) {
++      current.credential = sessionCredential(current.user) ?? '';
++      saveSessions();
++    }
+     res.json({ ok: true, email });
+   });
+ 
+@@ -2246,7 +2295,8 @@
+   app.post('/api/saas/auth/logout', (req, res) => {
+     const authHeader = req.headers.authorization;
+     if (authHeader && authHeader.startsWith('Bearer ')) {
+-      activeSessions.delete(authHeader.slice(7).trim());
++      activeSessions.delete(hashToken(authHeader.slice(7).trim()));
++      saveSessions();
+     }
+     res.json({ ok: true });
+   });
+@@ -5263,7 +5313,7 @@
+       if (kind === 'theme' || kind === 'bundle') {
+         const hasInlineThemeFiles = files.some((f) => !f.path.startsWith('omnigrow-connector/'));
+         if (hasInlineThemeFiles) {
+-          skippedCustom.push(`custom theme "${slug}" (upload ZIP via wp-admin or WP-CLI)`);
++          skippedCustom.push(`custom theme "${slug}" (not sent through Enhance)`);
+         } else {
+           const themeUrl = `${base}/orgs/${encodeURIComponent(orgId)}/websites/${encodeURIComponent(websiteId)}/apps/${encodeURIComponent(appId)}/wordpress/themes`;
+           const resp = await fetch(themeUrl, {
+@@ -5323,7 +5373,7 @@
+         return {
+           deliveryMode: 'staged_snapshot',
+           ok: true,
+-          message: `Snapshot ${version} saved locally only. Enhance's REST API cannot upload custom ZIP/file bundles (${skippedCustom.join('; ')}). Download the theme ZIP or run the WP-CLI script on the server.`,
++          message: `Snapshot ${version} saved locally only. Enhance's REST API cannot upload custom ZIP/file bundles (${skippedCustom.join('; ')}).`,
+         };
+       }
+ 
+@@ -5477,6 +5527,29 @@
+     res.json({ path: file.path, content: file.content, version: rec.version });
+   });
+ 
++  // Enhance's API can't upload custom themes, but a site linked to the OmniGrow
++  // Connector pulls them itself, so report the release as queued for that sync.
++  function withConnectorSync(
++    result: { deliveryMode: 'enhance_live' | 'staged_snapshot'; ok: boolean; message: string },
++    tenantId: string,
++    domain: string,
++    kind: 'theme' | 'plugin' | 'bundle'
++  ) {
++    if (kind === 'plugin') return result;
++    const link = loadWpSyncLinks().find((l) => l.tenantId === tenantId && l.domain === cleanWpDomain(domain));
++    const next = link
++      ? `Custom theme queued for ${link.domain}: OmniGrow Connector applies it at its next sync${
++          link.lastSeenAt ? ` (last check-in ${link.lastSeenAt})` : ' (the site has not checked in yet)'
++        }.`
++      : `To deliver the custom theme to ${domain}, install the OmniGrow Connector plugin there once and add a sync key for that exact domain.`;
++    return {
++      ...result,
++      // A failed Enhance plugin call must not hide the theme from the connector.
++      ok: result.ok || Boolean(link),
++      message: `${result.message} ${next}`,
++    };
++  }
++
+   app.post('/api/saas/enhance/wp/push', async (req, res) => {
+     const actor = requireAuth(req, res);
+     if (!actor) return;
+@@ -5569,7 +5642,7 @@
+     const checksum = computeWpChecksum(files, plugins);
+     const now = new Date().toISOString();
+ 
+-    const pushResult = await pushToEnhanceApi({
++    const enhanceResult = await pushToEnhanceApi({
+       enhance: infra.enhance,
+       websiteId,
+       appId,
+@@ -5579,6 +5652,7 @@
+       files,
+       plugins,
+     });
++    const pushResult = withConnectorSync(enhanceResult, scope.tenantId, targetDomain, kind);
+ 
+     let healthCheck: StoredWpHealthCheck | undefined;
+     let rollbackTriggered = false;
+@@ -5703,7 +5777,7 @@
+       .reduce((m, d) => Math.max(m, d.sequence), 0);
+     const nextSeq = latestSeq + 1;
+ 
+-    const pushResult = await pushToEnhanceApi({
++    const enhanceResult = await pushToEnhanceApi({
+       enhance: infra.enhance,
+       websiteId: target.enhanceWebsiteId,
+       appId: target.enhanceAppId,
+@@ -5713,6 +5787,7 @@
+       files: target.files,
+       plugins: target.plugins,
+     });
++    const pushResult = withConnectorSync(enhanceResult, target.tenantId, target.targetDomain, target.kind);
+ 
+     const healthCheck =
+       body.autoHealthCheck !== false && pushResult.deliveryMode === 'enhance_live'

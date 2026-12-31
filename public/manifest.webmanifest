@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "OmniGrow — Daily CRM & Bookings",
+  "short_name": "OmniGrow",
+  "description": "Everyday inbox, WhatsApp reminders, bookings, attendance, and fee invoicing workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0F5C4D",
+  "background_color": "#F7F8FA",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

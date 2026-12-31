@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>OmniGrow CRM prototype</title>
+<meta name="claude:search" content="A CRM pipeline board prototype for schools and salons with sample data. Add contacts, move them between stages, record payments and preview a reminder message.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#14201a;--mut:#4a5650;--line:#d5ded8;--acc:#14604a;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101714;--card:#19231e;--ink:#eaf2ed;--mut:#a9bab0;--line:#2e3d35;--acc:#6fd0ae;--on:#08150f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101714;--card:#19231e;--ink:#eaf2ed;--mut:#a9bab0;--line:#2e3d35;--acc:#6fd0ae;--on:#08150f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding:16px}
+h1{font-size:22px;margin:0}h2{font-size:14px;margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+button,input,select{font:inherit;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+button{cursor:pointer}button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+#board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto}
+.col{border:1px solid var(--line);border-radius:12px;padding:10px;min-height:200px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.card small,.mut{color:var(--mut);display:block}
+#msg{background:var(--card);border:1px solid var(--acc);border-radius:10px;padding:12px}
+</style></head><body>
+<h1>OmniGrow CRM</h1>
+<span class="mut">Prototype with sample data. Nothing is sent.</span>
+<div class="row"><button id="school">School</button><button id="salon">Salon</button><input id="q" placeholder="Search name" aria-label="Search name"><button id="reset">Reset sample data</button></div>
+<details><summary style="cursor:pointer;min-height:40px">Modules</summary><div class="row" id="presets"></div><div id="mods"></div></details>
+<main style="display:flex;flex-direction:column">
+<div class="row" id="stats"></div>
+<div class="row" id="addbox"><input id="name" placeholder="Name" aria-label="Name"><input id="info" aria-label="Details"><input id="amt" type="number" min="0" placeholder="Amount (R)" aria-label="Amount in rand"><button class="on" id="add">Add</button></div>
+<p id="msg" hidden></p>
+<div id="board"></div>
+<div id="forms" class="card"></div>
+<div id="comm"></div>
+<div id="tasks" class="card"><h2>Tasks (sample)</h2><label style="display:block"><input type="checkbox" style="min-height:0"> Follow up unpaid records</label><label style="display:block"><input type="checkbox" style="min-height:0"> Check today’s new contacts</label></div>
+</main>
+<script>
+const S={school:{stages:['Applied','Enrolled','Invoiced','Paid'],ph:'Grade and guardian',data:[['Lerato Example','Grade 2',1200,0],['Aiden Example','Grade 6',1700,1],['Sipho Example','Grade 4',1500,2],['Naledi Example','Grade 2',900,2],['Musa Example','Grade 4',1500,3]]},
+salon:{stages:['Booked','Confirmed','Visited','Paid'],ph:'Service and time',data:[['Lindiwe Example','Braids, Sat 10:00',450,0],['Zanele Example','Wash and set, Sat 12:00',200,1],['Ayesha Example','Cut, today',300,2],['Palesa Example','Colour, last week',600,3]]}};
+const $=i=>document.getElementById(i),KEY='og-crm';
+const seed=()=>({school:S.school.data.map(a=>a.slice()),salon:S.salon.data.map(a=>a.slice())});
+let db=seed(),mode='school';
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.school&&v.salon)db=v}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const R=n=>'R'+n.toLocaleString('en-ZA');
+function el(tag,text,parent){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(parent)parent.append(e);return e}
+const STAFF=['Stylist A','Stylist B'];let rate=40;
+function commissions(list){const box=$('comm');box.textContent='';
+if(mode!=='salon'){el('small','Switch to Salon to see commissions.',box).className='mut';return}
+const l=el('label','Commission % (sample) ',box),i=el('input',null,l);i.type='number';i.min='0';i.max='100';i.value=rate;i.onchange=()=>{rate=Math.min(100,Math.max(0,+i.value||0));draw()};
+for(const n of STAFF){const got=list.filter(c=>c[7]===n).reduce((t,c)=>t+c[2]-bal(c),0);el('div',`${n}: received ${R(got)}, commission ${R(Math.round(got*rate)/100)}`,box)}}
+function bal(c){return c[3]===3?0:Math.max(0,c[2]-(c[5]||0))}
+function move(c,s){c[3]=s;save();draw()}
+function draw(){
+const m=S[mode],list=db[mode],q=$('q').value.toLowerCase();
+for(const k of ['school','salon'])$(k).className=k===mode?'on':'';
+$('info').placeholder=m.ph;
+const sum=f=>list.reduce((t,c)=>t+f(c),0);
+$('stats').textContent=`${list.length} records · Outstanding ${R(sum(bal))} · Paid ${R(sum(c=>c[2]-bal(c)))}`;
+commissions(list);
+$('board').textContent='';
+m.stages.forEach((stage,i)=>{
+const col=el('div',null,$('board'));col.className='col';
+const mine=list.filter(c=>c[3]===i&&c[0].toLowerCase().includes(q));
+el('h2',`${stage} (${mine.length})`,col);
+col.ondragover=e=>e.preventDefault();
+col.ondrop=e=>{e.preventDefault();const t=e.dataTransfer.getData('text');if(t!==''&&list[+t]&&i<3&&list[+t][3]<3)move(list[+t],i)};
+for(const c of mine){
+const d=el('div',null,col);d.className='card';d.draggable=true;
+d.ondragstart=e=>e.dataTransfer.setData('text',String(list.indexOf(c)));
+el('strong',c[0],d);el('small',c[1],d);el('small',c[2]?`Fee ${R(c[2])} · Balance ${R(bal(c))}`:'No amount set',d);
+if(c[6])el('small','Payments: '+c[6].join(', '),d);
+if(mode==='salon'){const s=el('select',null,d);s.setAttribute('aria-label','Stylist for '+c[0]);for(const n of ['',...STAFF]){const o=el('option',n||'Choose stylist',s);o.value=n}s.value=c[7]||'';s.onchange=()=>{c[7]=s.value;save();draw()}}
+const r=el('div',null,d);r.className='row';
+if(i>0&&i<3)el('button','Back',r).onclick=()=>move(c,i-1);
+if(i<2)el('button','Next',r).onclick=()=>move(c,i+1);
+if(i<3){
+if(on.pay){
+const inp=el('input',null,r),lab=c[2]?'Record payment':'Set amount';inp.type='number';inp.min='1';inp.style.width='100%';inp.value=c[2]?bal(c):'';inp.setAttribute('aria-label',lab+' in rand for '+c[0]);
+el('button',lab,r).onclick=()=>{const n=Math.round(+inp.value*100)/100;if(!(n>0)){inp.focus();return}
+if(!c[2])c[2]=n;else{if(n>bal(c)){$('msg').hidden=false;$('msg').textContent=`That is more than the balance of ${R(bal(c))}.`;return}
+(c[6]=c[6]||[]).push(`${R(n)} on ${new Date().toLocaleDateString('en-ZA')}`);c[5]=(c[5]||0)+n;if(bal(c)<0.005)c[3]=3}
+save();draw()}}
+if(on.remind)el('button','Reminder',r).onclick=()=>{$('msg').hidden=false;$('msg').textContent=mode==='school'?`Draft, not sent: Hello, a friendly reminder that ${R(bal(c))} is due for ${c[0]}. Thank you.`:`Draft, not sent: Hi ${c[0]}, a reminder about your booking: ${c[1]}. See you soon.`}}
+}});
+}
+for(const k of ['school','salon'])$(k).onclick=()=>{mode=k;$('msg').hidden=true;draw();form()};
+const OPT={school:['Grade','Learner date of birth','Notes'],salon:['Service','Preferred time','Notes']},off={};
+function form(){
+const box=$('forms'),school=mode==='school';box.textContent='';
+el('h2',school?'Enrolment form':'Booking form',box);
+el('small','Choose optional questions:',box).className='mut';
+const pick=el('div',null,box);pick.className='row';
+for(const f of OPT[mode]){const b=el('button',f,pick);if(!off[f])b.className='on';b.onclick=()=>{off[f]=!off[f];form()}}
+const inputs={};
+for(const f of [school?'Learner name':'Your name',...(school?['Guardian name']:[]),'WhatsApp number',...OPT[mode].filter(f=>!off[f])]){
+const l=el('label',f,box);l.style.display='block';const i=el('input',null,l);i.style.cssText='display:block;width:100%;margin-bottom:8px';inputs[f]=i}
+const l=el('label',null,box),c=el('input',null,l);c.type='checkbox';c.style.minHeight='0';
+l.append(school?' I am the parent or guardian and consent to the school using these details.':' I agree to be contacted about this booking.');
+const err=el('small','',box);err.setAttribute('role','alert');
+el('button','Submit form',el('div',null,box)).onclick=()=>{
+const v=f=>inputs[f]?inputs[f].value.trim():'',name=v(school?'Learner name':'Your name'),phone=v('WhatsApp number').replace(/\s/g,'');
+if(!name||!phone||(school&&!v('Guardian name'))||!c.checked){err.textContent='Fill in the names and number, and tick the box.';return}
+const dup=db[mode].some(r=>r[4]===phone);
+const info=[v('Guardian name'),...OPT[mode].map(v),phone].filter(Boolean).join(', ');
+const price=(school?{'2':1200,'4':1500,'6':1700}[v('Grade').replace(/\D/g,'')]:{braids:450,cut:300,colour:600}[v('Service').toLowerCase()])||0;
+db[mode].push([name,info,price,0,phone]);save();draw();form();
+$('msg').hidden=false;$('msg').textContent=`${name} added to ${S[mode].stages[0]}.`+(dup?' This number is already on another record, so please check it.':'')}}
+$('q').oninput=draw;
+$('add').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return}
+db[mode].push([n,$('info').value.trim()||'No details',Math.max(0,+$('amt').value||0),0]);
+$('name').value=$('info').value=$('amt').value='';save();draw()};
+$('reset').onclick=()=>{db=seed();save();$('msg').hidden=true;draw()};
+const NAMES={stats:'Summary',addbox:'Add contact',board:'Pipeline',forms:'Intake form',comm:'Staff commissions',tasks:'Tasks',pay:'Payments',remind:'Reminders'},TILES=['stats','addbox','board','forms','comm','tasks'];
+const PRE={Owner:['stats','addbox','board','forms','comm','tasks','pay','remind'],'Front desk':['addbox','board','forms','tasks'],'Bursar / cashier':['stats','board','comm','pay','remind']};
+let on={},order=TILES.slice();
+function use(list){on={};list.forEach(k=>on[k]=true)}
+function keep(){try{localStorage.setItem('og-mods',JSON.stringify({on,order}))}catch(e){}}
+use(PRE.Owner);
+try{const v=JSON.parse(localStorage.getItem('og-mods'));if(v&&v.on&&v.order){on=v.on;order=v.order}}catch(e){}
+function apply(){
+TILES.forEach(k=>{$('w-'+k).style.display=on[k]?'':'none';$('w-'+k).style.order=order.indexOf(k)});
+if(!on.remind)$('msg').hidden=true;
+$('mods').textContent='';
+[...order,'pay','remind'].forEach(k=>{const r=el('div',null,$('mods'));r.className='row';
+const b=el('button',`${NAMES[k]}: ${on[k]?'On':'Off'}`,r);if(on[k])b.className='on';
+b.onclick=()=>{on[k]=!on[k];keep();apply();draw()};
+const i=order.indexOf(k);if(i>0)el('button','Move up',r).onclick=()=>{order.splice(i,1);order.splice(i-1,0,k);keep();apply()}})}
+for(const p in PRE)el('button',p,$('presets')).onclick=()=>{use(PRE[p]);order=TILES.slice();keep();apply();draw()};
+let shut={};
+try{shut=JSON.parse(localStorage.getItem('og-shut'))||{}}catch(e){}
+function shift(k,d){const seen=order.filter(x=>TILES.includes(x)&&on[x]),other=seen[seen.indexOf(k)+d];if(!other)return;const a=order.indexOf(k),b=order.indexOf(other);[order[a],order[b]]=[order[b],order[a]];keep();apply()}
+for(const k of TILES){
+const body=$(k),w=el('section');w.id='w-'+k;w.style.cssText='border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:12px;min-width:0';body.before(w);
+const h=el('div',null,w);h.style.cssText='display:flex;gap:8px;align-items:center;cursor:grab';
+el('strong','⠇ '+NAMES[k],h).style.flex='1';
+const up=el('button','↑',h),down=el('button','↓',h),tog=el('button','',h);
+up.setAttribute('aria-label','Move '+NAMES[k]+' up');down.setAttribute('aria-label','Move '+NAMES[k]+' down');up.onclick=()=>shift(k,-1);down.onclick=()=>shift(k,1);
+const inner=el('div',null,w);inner.append(body);
+const paint=()=>{inner.style.display=shut[k]?'none':'';tog.textContent=shut[k]?'Expand':'Collapse';tog.setAttribute('aria-expanded',String(!shut[k]))};
+tog.onclick=()=>{shut[k]=!shut[k];try{localStorage.setItem('og-shut',JSON.stringify(shut))}catch(e){}paint()};paint();
+const x=el('button','\u00d7',h);x.setAttribute('aria-label','Close '+NAMES[k]);x.onclick=()=>{on[k]=false;keep();apply();draw()};
+h.style.touchAction='none';h.style.userSelect='none';
+let held=false;
+h.onpointerdown=e=>{if(e.button||e.target.closest('button'))return;held=true;h.setPointerCapture(e.pointerId);w.style.opacity='.5'};
+h.onpointermove=e=>{if(!held)return;if(e.clientY<70)scrollBy(0,-12);else if(e.clientY>innerHeight-70)scrollBy(0,12)};
+h.onpointercancel=()=>{held=false;w.style.opacity=''};
+h.onpointerup=e=>{if(!held)return;held=false;w.style.opacity='';
+const t=document.elementFromPoint(e.clientX,e.clientY),s=t&&t.closest('section');if(!s||s===w)return;
+const to=order.indexOf(s.id.slice(2));order.splice(order.indexOf(k),1);order.splice(to,0,k);keep();apply()};
+}
+TILES.forEach(k=>{if(!order.includes(k)){order.push(k);on[k]=true}});
+apply();draw();form();
+</script></body></html>

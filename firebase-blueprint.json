@@ -1,0 +1,665 @@
+{
+  "entities": {
+    "Ledger": {
+      "title": "Tenant Ledger Root",
+      "description": "Owning tenant root document isolating all customer billing, credit packs, and usage charges under one verified owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tenantKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["ZAR", "UGX", "USD", "GBP", "EUR"],
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "tenantKey", "currency", "createdAt", "updatedAt"]
+    },
+    "LedgerContact": {
+      "title": "Ledger Customer Contact",
+      "description": "Customer, client, or payer contact scoped privately inside a tenant ledger.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "sourceType": {
+          "type": "string",
+          "enum": ["customer", "client", "learner"]
+        },
+        "externalRef": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "email", "sourceType", "externalRef", "createdAt", "updatedAt"]
+    },
+    "LedgerInvoice": {
+      "title": "Integer-Cents Invoice",
+      "description": "Customer invoice storing whole-cents totals and unique per-tenant externalKey.",
+      "type": "object",
+      "properties": {
+        "contactId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "externalKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "currency": {
+          "type": "string",
+          "enum": ["ZAR", "UGX", "USD", "GBP", "EUR"],
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "totalCents": { "type": "integer", "description": "Whole cents >= 0" },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "partial", "paid", "credited", "void"]
+        },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contactId",
+        "externalKey",
+        "invoiceNumber",
+        "currency",
+        "totalCents",
+        "dueDate",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerInvoiceLine": {
+      "title": "Invoice Line Item",
+      "description": "Immutable itemized usage or service charge line on an invoice in whole cents.",
+      "type": "object",
+      "properties": {
+        "invoiceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "qty": { "type": "integer", "description": "Quantity >= 1" },
+        "unitAmountCents": { "type": "integer", "description": "Unit price in whole cents >= 0" },
+        "amountCents": { "type": "integer", "description": "Line total in whole cents >= 0" },
+        "usageChargeId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "invoiceId",
+        "description",
+        "qty",
+        "unitAmountCents",
+        "amountCents",
+        "usageChargeId",
+        "createdAt"
+      ]
+    },
+    "LedgerPayment": {
+      "title": "Idempotent Payment",
+      "description": "Whole-cents customer payment uniquely keyed by per-tenant idempotencyKey.",
+      "type": "object",
+      "properties": {
+        "contactId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["cash", "eft", "card", "mobile_money", "bank_transfer", "online_link", "credit_pack"]
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["ZAR", "UGX", "USD", "GBP", "EUR"],
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "amountCents": { "type": "integer", "description": "Payment amount in whole cents > 0" },
+        "reference": { "type": "string", "maxLength": 120 },
+        "receivedDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contactId",
+        "idempotencyKey",
+        "method",
+        "currency",
+        "amountCents",
+        "reference",
+        "receivedDate",
+        "createdAt"
+      ]
+    },
+    "LedgerAllocation": {
+      "title": "Payment Allocation",
+      "description": "Links part or all of a payment to a specific invoice in whole cents.",
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invoiceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amountCents": { "type": "integer", "description": "Allocated whole cents > 0" },
+        "mode": {
+          "type": "string",
+          "enum": ["fifo", "manual"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["paymentId", "invoiceId", "amountCents", "mode", "createdAt"]
+    },
+    "LedgerCreditNote": {
+      "title": "Invoice Credit Note",
+      "description": "Whole-cents adjustment crediting an invoice with a required reason.",
+      "type": "object",
+      "properties": {
+        "invoiceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creditNumber": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "amountCents": { "type": "integer", "description": "Credit amount in whole cents > 0" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceId", "creditNumber", "amountCents", "reason", "createdAt"]
+    },
+    "UsageCharge": {
+      "title": "Pay-As-You-Use Charge",
+      "description": "Queued per-visit, booking, or extra-service charge rolled up into itemized invoices or covered by a session pack.",
+      "type": "object",
+      "properties": {
+        "contactId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "qty": { "type": "integer", "description": "Quantity >= 1" },
+        "unitAmountCents": { "type": "integer", "description": "Unit price in whole cents >= 0" },
+        "amountCents": { "type": "integer", "description": "Total in whole cents >= 0" },
+        "currency": {
+          "type": "string",
+          "enum": ["ZAR", "UGX", "USD", "GBP", "EUR"],
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "occurredAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unbilled", "invoiced", "covered_by_pack", "waived"]
+        },
+        "invoiceId": { "type": "string", "maxLength": 128 },
+        "packId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contactId",
+        "serviceName",
+        "description",
+        "qty",
+        "unitAmountCents",
+        "amountCents",
+        "currency",
+        "occurredAt",
+        "status",
+        "invoiceId",
+        "packId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreditPack": {
+      "title": "Prepaid Service Session Pack",
+      "description": "Service-specific bundle of prepaid visits or sessions with optional expiry date.",
+      "type": "object",
+      "properties": {
+        "contactId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "packLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "totalSessions": { "type": "integer", "description": "Total purchased sessions >= 1" },
+        "remainingSessions": { "type": "integer", "description": "Remaining sessions >= 0" },
+        "priceCents": { "type": "integer", "description": "Bundle purchase price in whole cents >= 0" },
+        "currency": {
+          "type": "string",
+          "enum": ["ZAR", "UGX", "USD", "GBP", "EUR"],
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "expiresAt": { "type": "string", "maxLength": 10 },
+        "status": {
+          "type": "string",
+          "enum": ["active", "exhausted", "expired"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contactId",
+        "serviceName",
+        "packLabel",
+        "totalSessions",
+        "remainingSessions",
+        "priceCents",
+        "currency",
+        "expiresAt",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PackRedemption": {
+      "title": "Session Pack Redemption",
+      "description": "Immutable audit record for each session consumed from a prepaid service pack.",
+      "type": "object",
+      "properties": {
+        "packId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contactId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sessionsUsed": { "type": "integer", "description": "Sessions deducted >= 1" },
+        "note": { "type": "string", "maxLength": 240 },
+        "usageChargeId": { "type": "string", "maxLength": 128 },
+        "redeemedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "packId",
+        "contactId",
+        "serviceName",
+        "sessionsUsed",
+        "note",
+        "usageChargeId",
+        "redeemedAt",
+        "createdAt"
+      ]
+    },
+    "AppStoreRoot": {
+      "title": "App Store Root",
+      "description": "Owner-scoped root document tracking migration state and collection counts for the migrated OmniGrow platform and workspace data.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemaVersion": { "type": "integer", "description": "Schema version >= 1" },
+        "source": {
+          "type": "string",
+          "enum": ["local_json_migration", "workspace_sync"]
+        },
+        "migratedCounts": {
+          "type": "object",
+          "description": "Counts per migrated collection verified after write."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "schemaVersion", "source", "migratedCounts", "createdAt", "updatedAt"]
+    },
+    "PlatformSettingsDoc": {
+      "title": "Platform Settings",
+      "description": "Global non-secret OmniGrow SaaS platform defaults migrated from data/saas-store.json.",
+      "type": "object",
+      "properties": {
+        "platformName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "supportEmail": { "type": "string", "maxLength": 160 },
+        "supportWhatsapp": { "type": "string", "maxLength": 40 },
+        "defaultCountry": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "defaultTrialDays": { "type": "integer", "description": "Trial length in days >= 0" },
+        "allowSelfSignup": { "type": "boolean" },
+        "maintenanceBanner": { "type": "string", "maxLength": 400 },
+        "defaultDamPlan": { "type": "string", "maxLength": 60 },
+        "migratedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "platformName",
+        "supportEmail",
+        "supportWhatsapp",
+        "defaultCountry",
+        "defaultTrialDays",
+        "allowSelfSignup",
+        "maintenanceBanner",
+        "defaultDamPlan",
+        "migratedAt",
+        "updatedAt"
+      ]
+    },
+    "SaasTenantDoc": {
+      "title": "SaaS Tenant",
+      "description": "Tenant organization metadata migrated from data/saas-store.json (zero secrets).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "sector": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "plan": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "ownerName": { "type": "string", "maxLength": 160 },
+        "ownerEmail": { "type": "string", "maxLength": 160 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "domain": { "type": "string", "maxLength": 160 },
+        "estimatedSize": { "type": "string", "maxLength": 60 },
+        "damStoragePlan": { "type": "string", "maxLength": 60 },
+        "pilotEndsAt": { "type": "string", "maxLength": 40 },
+        "chairCount": { "type": "integer" },
+        "suspendedReason": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "sourceCreatedAt": { "type": "string", "maxLength": 40 },
+        "sourceUpdatedAt": { "type": "string", "maxLength": 40 },
+        "migratedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "slug",
+        "businessName",
+        "sector",
+        "country",
+        "plan",
+        "status",
+        "ownerName",
+        "ownerEmail",
+        "whatsappNumber",
+        "domain",
+        "estimatedSize",
+        "damStoragePlan",
+        "notes",
+        "sourceCreatedAt",
+        "sourceUpdatedAt",
+        "migratedAt",
+        "updatedAt"
+      ]
+    },
+    "SaasWorkspaceDoc": {
+      "title": "Tenant Workspace Snapshot",
+      "description": "Full structured OmniGrow workspace document (settings, grades, feePlans, guardians, learners, clients, bookings, invoices, bills, etc.) stored natively as Firestore maps.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "sector": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "schemaVersion": { "type": "integer" },
+        "payload": {
+          "type": "object",
+          "description": "Native structured OmniGrowData map (<= 40 top-level sections, compact)."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "businessName",
+        "sector",
+        "country",
+        "schemaVersion",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SaasUserProfileDoc": {
+      "title": "Tenant User Profile (Sanitized)",
+      "description": "Non-secret staff/owner directory entry migrated from data/saas-store.json. Password hashes and tokens are strictly excluded.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "disabled"] },
+        "sourceCreatedAt": { "type": "string", "maxLength": 40 },
+        "migratedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "tenantId",
+        "name",
+        "email",
+        "role",
+        "status",
+        "sourceCreatedAt",
+        "migratedAt",
+        "updatedAt"
+      ]
+    },
+    "SectorTemplateDoc": {
+      "title": "Sector Template",
+      "description": "Industry vertical blueprint migrated from data/sector-templates.json.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "baseSector": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "enabled": { "type": "boolean" },
+        "isBuiltIn": { "type": "boolean" },
+        "terminology": { "type": "object" },
+        "reservationConfig": { "type": "object" },
+        "billingConfig": { "type": "object" },
+        "enabledModules": { "type": "object" },
+        "roles": { "type": "array" },
+        "wizardSteps": { "type": "array" },
+        "sourceCreatedAt": { "type": "string", "maxLength": 40 },
+        "sourceUpdatedAt": { "type": "string", "maxLength": 40 },
+        "migratedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "slug",
+        "name",
+        "category",
+        "tagline",
+        "description",
+        "baseSector",
+        "enabled",
+        "isBuiltIn",
+        "terminology",
+        "reservationConfig",
+        "billingConfig",
+        "enabledModules",
+        "roles",
+        "wizardSteps",
+        "sourceCreatedAt",
+        "sourceUpdatedAt",
+        "migratedAt",
+        "updatedAt"
+      ]
+    },
+    "SaasAuditLogDoc": {
+      "title": "Platform Audit Log Entry",
+      "description": "Immutable append-only audit entry migrated from data/saas-store.json.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetTenantId": { "type": "string", "maxLength": 128 },
+        "targetTenantName": { "type": "string", "maxLength": 160 },
+        "detail": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "actorEmail",
+        "actorRole",
+        "action",
+        "targetTenantId",
+        "targetTenantName",
+        "detail",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/ledgers/{ledgerId}": {
+      "schema": { "$ref": "#/entities/Ledger" },
+      "description": "Tenant ledger root owned by a verified Firebase user."
+    },
+    "/ledgers/{ledgerId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/LedgerContact" },
+      "description": "Customer contacts scoped to a tenant ledger."
+    },
+    "/ledgers/{ledgerId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/LedgerInvoice" },
+      "description": "Whole-cents invoices keyed deterministically by externalKey."
+    },
+    "/ledgers/{ledgerId}/invoice_lines/{lineId}": {
+      "schema": { "$ref": "#/entities/LedgerInvoiceLine" },
+      "description": "Itemized invoice line records in whole cents."
+    },
+    "/ledgers/{ledgerId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/LedgerPayment" },
+      "description": "Whole-cents payments keyed deterministically by idempotencyKey."
+    },
+    "/ledgers/{ledgerId}/allocations/{allocationId}": {
+      "schema": { "$ref": "#/entities/LedgerAllocation" },
+      "description": "Payment-to-invoice allocation records in whole cents."
+    },
+    "/ledgers/{ledgerId}/credit_notes/{creditNoteId}": {
+      "schema": { "$ref": "#/entities/LedgerCreditNote" },
+      "description": "Invoice credit note adjustments in whole cents."
+    },
+    "/ledgers/{ledgerId}/usage_charges/{chargeId}": {
+      "schema": { "$ref": "#/entities/UsageCharge" },
+      "description": "Pay-as-you-use charges waiting to be billed or covered by a credit pack."
+    },
+    "/ledgers/{ledgerId}/credit_packs/{packId}": {
+      "schema": { "$ref": "#/entities/CreditPack" },
+      "description": "Service-specific prepaid session packs with optional expiry."
+    },
+    "/ledgers/{ledgerId}/pack_redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/PackRedemption" },
+      "description": "Audit records for redeemed prepaid sessions."
+    },
+    "/app_stores/{ownerId}": {
+      "schema": { "$ref": "#/entities/AppStoreRoot" },
+      "description": "Owner-scoped root tracking migrated OmniGrow JSON store metadata."
+    },
+    "/app_stores/{ownerId}/platform_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettingsDoc" },
+      "description": "Migrated global non-secret platform settings."
+    },
+    "/app_stores/{ownerId}/tenants/{tenantId}": {
+      "schema": { "$ref": "#/entities/SaasTenantDoc" },
+      "description": "Migrated SaaS tenant records (private to owner/admin)."
+    },
+    "/app_stores/{ownerId}/workspaces/{tenantId}": {
+      "schema": { "$ref": "#/entities/SaasWorkspaceDoc" },
+      "description": "Migrated and continuously synced tenant workspace snapshots."
+    },
+    "/app_stores/{ownerId}/users/{userId}": {
+      "schema": { "$ref": "#/entities/SaasUserProfileDoc" },
+      "description": "Migrated non-secret staff/owner directory profiles."
+    },
+    "/app_stores/{ownerId}/sector_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/SectorTemplateDoc" },
+      "description": "Migrated industry vertical blueprints."
+    },
+    "/app_stores/{ownerId}/audit_logs/{auditId}": {
+      "schema": { "$ref": "#/entities/SaasAuditLogDoc" },
+      "description": "Immutable append-only migrated platform audit entries."
+    }
+  }
+}

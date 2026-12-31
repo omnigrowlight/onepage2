@@ -1,0 +1,864 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Core Auth & Hardening Primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() &&
+        request.auth.token.email == 'crmomni7@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidExternalKey(val) {
+      return val is string &&
+        val.size() >= 1 &&
+        val.size() <= 120 &&
+        val.matches('^[a-zA-Z0-9_\\-:.]+$');
+    }
+
+    function isValidCurrency(val) {
+      return val is string &&
+        val.size() == 3 &&
+        val in ['ZAR', 'UGX', 'USD', 'GBP', 'EUR'];
+    }
+
+    function isValidYmd(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalYmd(val) {
+      return val is string && (val.size() == 0 || isValidYmd(val));
+    }
+
+    function isValidOptionalId(val) {
+      return val is string && (val.size() == 0 || isValidId(val));
+    }
+
+    function isNonNegInt(val) {
+      return val is int && val >= 0 && val <= 9007199254740991;
+    }
+
+    function isPosInt(val) {
+      return val is int && val >= 1 && val <= 9007199254740991;
+    }
+
+    function isLedgerOwner(ledgerId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/ledgers/$(ledgerId)) &&
+        get(/databases/$(database)/documents/ledgers/$(ledgerId)).data.ownerId == request.auth.uid;
+    }
+
+    function contactExists(ledgerId, contactId) {
+      return isValidId(contactId) &&
+        existsAfter(/databases/$(database)/documents/ledgers/$(ledgerId)/contacts/$(contactId));
+    }
+
+    function invoiceExistsAfter(ledgerId, invoiceId) {
+      return isValidId(invoiceId) &&
+        existsAfter(/databases/$(database)/documents/ledgers/$(ledgerId)/invoices/$(invoiceId));
+    }
+
+    function paymentExistsAfter(ledgerId, paymentId) {
+      return isValidId(paymentId) &&
+        existsAfter(/databases/$(database)/documents/ledgers/$(ledgerId)/payments/$(paymentId));
+    }
+
+    function packExistsAfter(ledgerId, packId) {
+      return isValidId(packId) &&
+        existsAfter(/databases/$(database)/documents/ledgers/$(ledgerId)/credit_packs/$(packId));
+    }
+
+    function isAppStoreOwner(ownerId) {
+      return isVerified() &&
+        isValidId(ownerId) &&
+        (ownerId == request.auth.uid || isAdmin());
+    }
+
+    function appStoreExistsAfter(ownerId) {
+      return isValidId(ownerId) &&
+        existsAfter(/databases/$(database)/documents/app_stores/$(ownerId));
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Ledger)
+    // ---------------------------------------------------------
+    function isValidLedger(data) {
+      return data.keys().hasAll(['ownerId', 'tenantKey', 'currency', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'tenantKey', 'currency', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.tenantKey is string && data.tenantKey.size() >= 1 && data.tenantKey.size() <= 120 &&
+        isValidCurrency(data.currency) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data) {
+      return data.keys().hasAll(['name', 'phone', 'email', 'sourceType', 'externalRef', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'phone', 'email', 'sourceType', 'externalRef', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.sourceType is string && data.sourceType in ['customer', 'client', 'learner'] &&
+        data.externalRef is string && data.externalRef.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'contactId', 'externalKey', 'invoiceNumber', 'currency',
+          'totalCents', 'dueDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'contactId', 'externalKey', 'invoiceNumber', 'currency',
+          'totalCents', 'dueDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.contactId) &&
+        isValidExternalKey(data.externalKey) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60 &&
+        isValidCurrency(data.currency) &&
+        isNonNegInt(data.totalCents) &&
+        isValidYmd(data.dueDate) &&
+        data.status is string && data.status in ['open', 'partial', 'paid', 'credited', 'void'] &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvoiceLine(data) {
+      return data.keys().hasAll([
+          'invoiceId', 'description', 'qty', 'unitAmountCents',
+          'amountCents', 'usageChargeId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceId', 'description', 'qty', 'unitAmountCents',
+          'amountCents', 'usageChargeId', 'createdAt'
+        ]) &&
+        isValidId(data.invoiceId) &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        isPosInt(data.qty) &&
+        isNonNegInt(data.unitAmountCents) &&
+        isNonNegInt(data.amountCents) &&
+        data.amountCents == data.qty * data.unitAmountCents &&
+        isValidOptionalId(data.usageChargeId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'contactId', 'idempotencyKey', 'method', 'currency',
+          'amountCents', 'reference', 'receivedDate', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'contactId', 'idempotencyKey', 'method', 'currency',
+          'amountCents', 'reference', 'receivedDate', 'createdAt'
+        ]) &&
+        isValidId(data.contactId) &&
+        isValidExternalKey(data.idempotencyKey) &&
+        data.method is string &&
+        data.method in ['cash', 'eft', 'card', 'mobile_money', 'bank_transfer', 'online_link', 'credit_pack'] &&
+        isValidCurrency(data.currency) &&
+        isPosInt(data.amountCents) &&
+        data.reference is string && data.reference.size() <= 120 &&
+        isValidYmd(data.receivedDate) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAllocation(data) {
+      return data.keys().hasAll(['paymentId', 'invoiceId', 'amountCents', 'mode', 'createdAt']) &&
+        data.keys().hasOnly(['paymentId', 'invoiceId', 'amountCents', 'mode', 'createdAt']) &&
+        isValidId(data.paymentId) &&
+        isValidId(data.invoiceId) &&
+        isPosInt(data.amountCents) &&
+        data.mode is string && data.mode in ['fifo', 'manual'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCreditNote(data) {
+      return data.keys().hasAll(['invoiceId', 'creditNumber', 'amountCents', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['invoiceId', 'creditNumber', 'amountCents', 'reason', 'createdAt']) &&
+        isValidId(data.invoiceId) &&
+        data.creditNumber is string && data.creditNumber.size() >= 1 && data.creditNumber.size() <= 60 &&
+        isPosInt(data.amountCents) &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUsageCharge(data) {
+      return data.keys().hasAll([
+          'contactId', 'serviceName', 'description', 'qty', 'unitAmountCents',
+          'amountCents', 'currency', 'occurredAt', 'status', 'invoiceId',
+          'packId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'contactId', 'serviceName', 'description', 'qty', 'unitAmountCents',
+          'amountCents', 'currency', 'occurredAt', 'status', 'invoiceId',
+          'packId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.contactId) &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 120 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        isPosInt(data.qty) &&
+        isNonNegInt(data.unitAmountCents) &&
+        isNonNegInt(data.amountCents) &&
+        data.amountCents == data.qty * data.unitAmountCents &&
+        isValidCurrency(data.currency) &&
+        isValidYmd(data.occurredAt) &&
+        data.status is string && data.status in ['unbilled', 'invoiced', 'covered_by_pack', 'waived'] &&
+        isValidOptionalId(data.invoiceId) &&
+        isValidOptionalId(data.packId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreditPack(data) {
+      return data.keys().hasAll([
+          'contactId', 'serviceName', 'packLabel', 'totalSessions',
+          'remainingSessions', 'priceCents', 'currency', 'expiresAt',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'contactId', 'serviceName', 'packLabel', 'totalSessions',
+          'remainingSessions', 'priceCents', 'currency', 'expiresAt',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.contactId) &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 120 &&
+        data.packLabel is string && data.packLabel.size() >= 1 && data.packLabel.size() <= 120 &&
+        isPosInt(data.totalSessions) &&
+        isNonNegInt(data.remainingSessions) &&
+        data.remainingSessions <= data.totalSessions &&
+        isNonNegInt(data.priceCents) &&
+        isValidCurrency(data.currency) &&
+        isValidOptionalYmd(data.expiresAt) &&
+        data.status is string && data.status in ['active', 'exhausted', 'expired'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPackRedemption(data) {
+      return data.keys().hasAll([
+          'packId', 'contactId', 'serviceName', 'sessionsUsed',
+          'note', 'usageChargeId', 'redeemedAt', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'packId', 'contactId', 'serviceName', 'sessionsUsed',
+          'note', 'usageChargeId', 'redeemedAt', 'createdAt'
+        ]) &&
+        isValidId(data.packId) &&
+        isValidId(data.contactId) &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 120 &&
+        isPosInt(data.sessionsUsed) &&
+        data.note is string && data.note.size() <= 240 &&
+        isValidOptionalId(data.usageChargeId) &&
+        isValidYmd(data.redeemedAt) &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Migrated OmniGrow App Stores)
+    // ---------------------------------------------------------
+    function isValidAppStoreRoot(data, ownerId) {
+      return data.keys().hasAll(['ownerId', 'schemaVersion', 'source', 'migratedCounts', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'schemaVersion', 'source', 'migratedCounts', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == ownerId &&
+        isPosInt(data.schemaVersion) &&
+        data.source is string && data.source in ['local_json_migration', 'workspace_sync'] &&
+        data.migratedCounts is map && data.migratedCounts.keys().size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll([
+          'platformName', 'supportEmail', 'supportWhatsapp', 'defaultCountry',
+          'defaultTrialDays', 'allowSelfSignup', 'maintenanceBanner',
+          'defaultDamPlan', 'migratedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'platformName', 'supportEmail', 'supportWhatsapp', 'defaultCountry',
+          'defaultTrialDays', 'allowSelfSignup', 'maintenanceBanner',
+          'defaultDamPlan', 'migratedAt', 'updatedAt'
+        ]) &&
+        data.platformName is string && data.platformName.size() >= 1 && data.platformName.size() <= 120 &&
+        data.supportEmail is string && data.supportEmail.size() <= 160 &&
+        data.supportWhatsapp is string && data.supportWhatsapp.size() <= 40 &&
+        data.defaultCountry is string && data.defaultCountry.size() >= 2 && data.defaultCountry.size() <= 8 &&
+        isNonNegInt(data.defaultTrialDays) &&
+        data.allowSelfSignup is bool &&
+        data.maintenanceBanner is string && data.maintenanceBanner.size() <= 400 &&
+        data.defaultDamPlan is string && data.defaultDamPlan.size() <= 60 &&
+        data.migratedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSaasTenant(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'businessName', 'sector', 'country', 'plan', 'status',
+          'ownerName', 'ownerEmail', 'whatsappNumber', 'domain', 'estimatedSize',
+          'damStoragePlan', 'notes', 'sourceCreatedAt', 'sourceUpdatedAt',
+          'migratedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'businessName', 'sector', 'country', 'plan', 'status',
+          'ownerName', 'ownerEmail', 'whatsappNumber', 'domain', 'estimatedSize',
+          'damStoragePlan', 'pilotEndsAt', 'chairCount', 'suspendedReason',
+          'notes', 'sourceCreatedAt', 'sourceUpdatedAt', 'migratedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 160 &&
+        data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 40 &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 8 &&
+        data.plan is string && data.plan.size() >= 1 && data.plan.size() <= 40 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 40 &&
+        data.ownerName is string && data.ownerName.size() <= 160 &&
+        data.ownerEmail is string && data.ownerEmail.size() <= 160 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() <= 40 &&
+        data.domain is string && data.domain.size() <= 160 &&
+        data.estimatedSize is string && data.estimatedSize.size() <= 60 &&
+        data.damStoragePlan is string && data.damStoragePlan.size() <= 60 &&
+        (!('pilotEndsAt' in data) || (data.pilotEndsAt is string && data.pilotEndsAt.size() <= 40)) &&
+        (!('chairCount' in data) || isNonNegInt(data.chairCount)) &&
+        (!('suspendedReason' in data) || (data.suspendedReason is string && data.suspendedReason.size() <= 240)) &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.sourceCreatedAt is string && data.sourceCreatedAt.size() <= 40 &&
+        data.sourceUpdatedAt is string && data.sourceUpdatedAt.size() <= 40 &&
+        data.migratedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSaasWorkspace(data) {
+      return data.keys().hasAll([
+          'tenantId', 'businessName', 'sector', 'country',
+          'schemaVersion', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tenantId', 'businessName', 'sector', 'country',
+          'schemaVersion', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.tenantId) &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 160 &&
+        data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 40 &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 8 &&
+        isPosInt(data.schemaVersion) &&
+        data.payload is map && data.payload.keys().size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSaasUserProfile(data) {
+      return data.keys().hasAll([
+          'id', 'tenantId', 'name', 'email', 'role', 'status',
+          'sourceCreatedAt', 'migratedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'tenantId', 'name', 'email', 'role', 'status',
+          'sourceCreatedAt', 'migratedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.tenantId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 40 &&
+        data.status is string && data.status in ['active', 'disabled'] &&
+        data.sourceCreatedAt is string && data.sourceCreatedAt.size() <= 40 &&
+        data.migratedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSectorTemplate(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'name', 'category', 'tagline', 'description',
+          'baseSector', 'enabled', 'isBuiltIn', 'terminology',
+          'reservationConfig', 'billingConfig', 'enabledModules',
+          'roles', 'wizardSteps', 'sourceCreatedAt', 'sourceUpdatedAt',
+          'migratedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'name', 'category', 'tagline', 'description',
+          'baseSector', 'enabled', 'isBuiltIn', 'terminology',
+          'reservationConfig', 'billingConfig', 'enabledModules',
+          'roles', 'wizardSteps', 'sourceCreatedAt', 'sourceUpdatedAt',
+          'migratedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.tagline is string && data.tagline.size() <= 240 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.baseSector is string && data.baseSector.size() >= 1 && data.baseSector.size() <= 40 &&
+        data.enabled is bool &&
+        data.isBuiltIn is bool &&
+        data.terminology is map && data.terminology.keys().size() <= 40 &&
+        data.reservationConfig is map && data.reservationConfig.keys().size() <= 40 &&
+        data.billingConfig is map && data.billingConfig.keys().size() <= 40 &&
+        data.enabledModules is map && data.enabledModules.keys().size() <= 60 &&
+        data.roles is list && data.roles.size() <= 20 && (data.roles.size() == 0 || data.roles[0] is map) &&
+        data.wizardSteps is list && data.wizardSteps.size() <= 20 && (data.wizardSteps.size() == 0 || data.wizardSteps[0] is map) &&
+        data.sourceCreatedAt is string && data.sourceCreatedAt.size() <= 40 &&
+        data.sourceUpdatedAt is string && data.sourceUpdatedAt.size() <= 40 &&
+        data.migratedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSaasAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'timestamp', 'actorEmail', 'actorRole', 'action',
+          'targetTenantId', 'targetTenantName', 'detail', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'timestamp', 'actorEmail', 'actorRole', 'action',
+          'targetTenantId', 'targetTenantName', 'detail', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.timestamp is string && data.timestamp.size() <= 40 &&
+        data.actorEmail is string && data.actorEmail.size() <= 160 &&
+        data.actorRole is string && data.actorRole.size() <= 40 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.targetTenantId is string && data.targetTenantId.size() <= 128 &&
+        data.targetTenantName is string && data.targetTenantName.size() <= 160 &&
+        data.detail is string && data.detail.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Tenant Ledger Root (Existing Whole-Cents Billing Ledger)
+    // ---------------------------------------------------------
+    match /ledgers/{ledgerId} {
+      allow get: if isVerified() &&
+        isValidId(ledgerId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isVerified() &&
+        existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(ledgerId) &&
+        isValidLedger(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(ledgerId) &&
+        isValidLedger(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().tenantKey == existing().tenantKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /contacts/{contactId} {
+        allow get: if isValidId(contactId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(contactId) &&
+          isValidContact(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isLedgerOwner(ledgerId) || isAdmin());
+
+        allow update: if isVerified() &&
+          isValidId(contactId) &&
+          isValidContact(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'email', 'sourceType', 'externalRef', 'updatedAt'
+          ]) &&
+          (isLedgerOwner(ledgerId) || isAdmin());
+
+        allow delete: if false;
+      }
+
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(invoiceId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(invoiceId) &&
+          isValidInvoice(incoming()) &&
+          incoming().status == 'open' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          contactExists(ledgerId, incoming().contactId);
+
+        allow update: if isVerified() &&
+          isValidId(invoiceId) &&
+          isValidInvoice(incoming()) &&
+          incoming().contactId == existing().contactId &&
+          incoming().externalKey == existing().externalKey &&
+          incoming().invoiceNumber == existing().invoiceNumber &&
+          incoming().currency == existing().currency &&
+          incoming().totalCents == existing().totalCents &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isLedgerOwner(ledgerId) &&
+              existing().status != 'void' &&
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+              )
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      match /invoice_lines/{lineId} {
+        allow get: if isValidId(lineId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(lineId) &&
+          isValidInvoiceLine(incoming()) &&
+          incoming().createdAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          invoiceExistsAfter(ledgerId, incoming().invoiceId);
+
+        allow update, delete: if false;
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isValidId(paymentId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(paymentId) &&
+          isValidPayment(incoming()) &&
+          incoming().createdAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          contactExists(ledgerId, incoming().contactId);
+
+        allow update, delete: if false;
+      }
+
+      match /allocations/{allocationId} {
+        allow get: if isValidId(allocationId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(allocationId) &&
+          isValidAllocation(incoming()) &&
+          incoming().createdAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          paymentExistsAfter(ledgerId, incoming().paymentId) &&
+          invoiceExistsAfter(ledgerId, incoming().invoiceId);
+
+        allow update, delete: if false;
+      }
+
+      match /credit_notes/{creditNoteId} {
+        allow get: if isValidId(creditNoteId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(creditNoteId) &&
+          isValidCreditNote(incoming()) &&
+          incoming().createdAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          invoiceExistsAfter(ledgerId, incoming().invoiceId);
+
+        allow update, delete: if false;
+      }
+
+      match /usage_charges/{chargeId} {
+        allow get: if isValidId(chargeId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(chargeId) &&
+          isValidUsageCharge(incoming()) &&
+          incoming().status == 'unbilled' &&
+          incoming().invoiceId.size() == 0 &&
+          incoming().packId.size() == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          contactExists(ledgerId, incoming().contactId);
+
+        allow update: if isVerified() &&
+          isValidId(chargeId) &&
+          isValidUsageCharge(incoming()) &&
+          incoming().contactId == existing().contactId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isLedgerOwner(ledgerId) &&
+              existing().status == 'unbilled' &&
+              (
+                (
+                  incoming().status == 'invoiced' &&
+                  invoiceExistsAfter(ledgerId, incoming().invoiceId) &&
+                  incoming().packId.size() == 0 &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'invoiceId', 'updatedAt'])
+                ) ||
+                (
+                  incoming().status == 'covered_by_pack' &&
+                  packExistsAfter(ledgerId, incoming().packId) &&
+                  incoming().invoiceId.size() == 0 &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'packId', 'updatedAt'])
+                ) ||
+                (
+                  incoming().status == 'waived' &&
+                  incoming().invoiceId.size() == 0 &&
+                  incoming().packId.size() == 0 &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                )
+              )
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      match /credit_packs/{packId} {
+        allow get: if isValidId(packId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(packId) &&
+          isValidCreditPack(incoming()) &&
+          incoming().remainingSessions == incoming().totalSessions &&
+          incoming().status == 'active' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          contactExists(ledgerId, incoming().contactId);
+
+        allow update: if isVerified() &&
+          isValidId(packId) &&
+          isValidCreditPack(incoming()) &&
+          incoming().contactId == existing().contactId &&
+          incoming().serviceName == existing().serviceName &&
+          incoming().totalSessions == existing().totalSessions &&
+          incoming().priceCents == existing().priceCents &&
+          incoming().currency == existing().currency &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isLedgerOwner(ledgerId) &&
+              existing().status == 'active' &&
+              (
+                (
+                  incoming().remainingSessions < existing().remainingSessions &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['remainingSessions', 'status', 'updatedAt'])
+                ) ||
+                (
+                  incoming().status == 'expired' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                )
+              )
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      match /pack_redemptions/{redemptionId} {
+        allow get: if isValidId(redemptionId) && (isLedgerOwner(ledgerId) || isAdmin());
+        allow list: if isLedgerOwner(ledgerId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(redemptionId) &&
+          isValidPackRedemption(incoming()) &&
+          incoming().createdAt == request.time &&
+          isLedgerOwner(ledgerId) &&
+          packExistsAfter(ledgerId, incoming().packId) &&
+          contactExists(ledgerId, incoming().contactId);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Migrated OmniGrow App Stores (Owner-Isolated)
+    // ---------------------------------------------------------
+    match /app_stores/{ownerId} {
+      allow get: if isAppStoreOwner(ownerId);
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+
+      allow create: if isAppStoreOwner(ownerId) &&
+        isValidAppStoreRoot(incoming(), ownerId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAppStoreOwner(ownerId) &&
+        isValidAppStoreRoot(incoming(), ownerId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+
+      match /platform_settings/{settingId} {
+        allow get: if isValidId(settingId) && isAppStoreOwner(ownerId);
+        allow list: if isVerified() && (ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(settingId) &&
+          isAppStoreOwner(ownerId) &&
+          appStoreExistsAfter(ownerId) &&
+          isValidPlatformSettings(incoming()) &&
+          incoming().migratedAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(settingId) &&
+          isAppStoreOwner(ownerId) &&
+          isValidPlatformSettings(incoming()) &&
+          incoming().migratedAt == existing().migratedAt &&
+          incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /tenants/{tenantId} {
+        allow get: if isValidId(tenantId) && isAppStoreOwner(ownerId);
+        allow list: if isVerified() && (ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(tenantId) &&
+          isAppStoreOwner(ownerId) &&
+          appStoreExistsAfter(ownerId) &&
+          isValidSaasTenant(incoming()) &&
+          incoming().id == tenantId &&
+          incoming().migratedAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(tenantId) &&
+          isAppStoreOwner(ownerId) &&
+          isValidSaasTenant(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().migratedAt == existing().migratedAt &&
+          incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /workspaces/{tenantId} {
+        allow get: if isValidId(tenantId) && isAppStoreOwner(ownerId);
+        allow list: if isVerified() && (ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(tenantId) &&
+          isAppStoreOwner(ownerId) &&
+          appStoreExistsAfter(ownerId) &&
+          isValidSaasWorkspace(incoming()) &&
+          incoming().tenantId == tenantId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(tenantId) &&
+          isAppStoreOwner(ownerId) &&
+          isValidSaasWorkspace(incoming()) &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /users/{userId} {
+        allow get: if isValidId(userId) && isAppStoreOwner(ownerId);
+        allow list: if isVerified() && (ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(userId) &&
+          isAppStoreOwner(ownerId) &&
+          appStoreExistsAfter(ownerId) &&
+          isValidSaasUserProfile(incoming()) &&
+          incoming().id == userId &&
+          incoming().migratedAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) &&
+          isAppStoreOwner(ownerId) &&
+          isValidSaasUserProfile(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().migratedAt == existing().migratedAt &&
+          incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /sector_templates/{templateId} {
+        allow get: if isValidId(templateId) && isAppStoreOwner(ownerId);
+        allow list: if isVerified() && (ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(templateId) &&
+          isAppStoreOwner(ownerId) &&
+          appStoreExistsAfter(ownerId) &&
+          isValidSectorTemplate(incoming()) &&
+          incoming().id == templateId &&
+          incoming().migratedAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(templateId) &&
+          isAppStoreOwner(ownerId) &&
+          isValidSectorTemplate(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().migratedAt == existing().migratedAt &&
+          incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /audit_logs/{auditId} {
+        allow get: if isValidId(auditId) && isAppStoreOwner(ownerId);
+        allow list: if isVerified() && (ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(auditId) &&
+          isAppStoreOwner(ownerId) &&
+          appStoreExistsAfter(ownerId) &&
+          isValidSaasAuditLog(incoming()) &&
+          incoming().id == auditId &&
+          incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
