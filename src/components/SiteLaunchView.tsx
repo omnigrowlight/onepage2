@@ -1241,179 +1241,60 @@ export const SiteLaunchView: React.FC<SiteLaunchViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A]">
-            Site &amp; domain launch
+            Your website &amp; link
           </h1>
           <p className="text-sm text-[#64748B] mt-1">
-            Plan your domain, Enhance hosting &amp; DNS, and auto-install WordPress with a{' '}
-            {copy.sectorLabel} starter theme.
+            Pick a look for your {copy.sectorLabel.toLowerCase()}, choose your web address, and share your booking link.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {onOpenSitePreview && (
-            <button
-              type="button"
-              onClick={onOpenSitePreview}
-              className="px-3.5 py-2 text-xs font-semibold text-white bg-[#0F5C4D] hover:bg-[#0B4A3E] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Preview full WP site
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              downloadWordPressThemeZip(data, activeVibe)
-                .then((name) => onNotify(`Downloaded ${name} (ready for WordPress + WooCommerce).`))
-                .catch(() => onNotify('Could not build theme ZIP.'));
-            }}
-            className="px-3.5 py-2 text-xs font-medium text-[#0F5C4D] bg-[#EAF3F1] hover:bg-[#DCECE8] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Download WP theme (.zip)
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadBlueprint}
-            className="px-3.5 py-2 text-xs font-medium text-[#0F172A] bg-white border border-[#E4E7EC] hover:border-[#D0D5DD] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Blueprint JSON
-          </button>
+        <div className="flex items-center gap-2 shrink-0 text-xs text-[#475569] bg-white border border-[#E4E7EC] rounded-lg px-3 py-2">
+          <Globe className="w-3.5 h-3.5 text-[#0F5C4D] shrink-0" />
+          <span className="font-mono-num truncate max-w-[220px]">{displayDomain}</span>
+          <span className="text-[#94A3B8]">·</span>
+          <span className="font-medium text-[#0F5C4D] whitespace-nowrap">
+            {hasOwnDomain ? 'Custom' : 'Free link'}
+          </span>
         </div>
       </div>
 
-      {/* Honest preview notice */}
-      <div className="bg-white border border-[#E4E7EC] rounded-xl px-5 py-3.5 text-xs text-[#475569] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <span>
-          <strong className="text-[#0F172A]">Local provisioning preview:</strong> Domain search,
-          Enhance account IDs, and WordPress setup run as a dry-run planner here. Wire the exported
-          JSON blueprint into your server-side domain plugin so registrar and Enhance bearer tokens
-          never run in the browser.
-        </span>
-        <span className="font-mono-num text-[#0F5C4D] font-semibold shrink-0">
-          {completedCount} / 3 steps staged
-        </span>
-      </div>
-
-      {/* Default free subdomain, connect existing website, or paid upfront vanity domain */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <button
-          type="button"
-          onClick={() => handleSwitchMode('subdomain')}
-          className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-2 ${
-            !isVanity && !isExisting
-              ? 'bg-[#EAF3F1]/45 border-[#0F5C4D]'
-              : 'bg-white border-[#E4E7EC] hover:border-[#CBD5E1]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#0F5C4D]">Default · Included</span>
-            <span className="font-mono-num text-sm font-semibold text-[#0F5C4D]">
-              {formatMoney(0, settings.country)} upfront
-            </span>
-          </div>
-          <p className="text-sm font-semibold text-[#0F172A]">Platform subdomain</p>
-          <p className="text-xs font-mono-num text-[#475569]">https://{freeSubdomain}</p>
-          <p className="text-xs text-[#64748B]">
-            Ready immediately with shared SSL hosting and no upfront domain registration or setup fee.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleSwitchMode('existing_site')}
-          className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-2 ${
-            isExisting
-              ? 'bg-[#EAF3F1]/45 border-[#0F5C4D]'
-              : 'bg-white border-[#E4E7EC] hover:border-[#CBD5E1]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#0F5C4D]">Bring your own · No fee</span>
-            <span className="font-mono-num text-sm font-semibold text-[#0F5C4D]">
-              {formatMoney(0, settings.country)} upfront
-            </span>
-          </div>
-          <p className="text-sm font-semibold text-[#0F172A]">Connect existing website</p>
-          <p className="text-xs font-mono-num text-[#475569] truncate">
-            {savedExistingHost ? `https://${savedExistingHost}` : 'your-existing-domain.co.za'}
-          </p>
-          <p className="text-xs text-[#64748B]">
-            Keep your current host and link WordPress via OmniGrow Connector, or link any site to your intake &amp; portal URLs.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleSwitchMode('vanity_domain')}
-          className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-2 ${
-            isVanity
-              ? 'bg-[#EAF3F1]/45 border-[#0F5C4D]'
-              : 'bg-white border-[#E4E7EC] hover:border-[#CBD5E1]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#0F172A]">Custom · Paid upfront</span>
-            <span className="font-mono-num text-sm font-semibold text-[#0F172A]">
-              From {formatMoney(vanityBreakdown.total, settings.country)}
-            </span>
-          </div>
-          <p className="text-sm font-semibold text-[#0F172A]">Own vanity domain + hosting</p>
-          <p className="text-xs font-mono-num text-[#475569]">
-            {hasOwnDomain && isVanity
-              ? `https://${cfg.selectedDomain}`
-              : `e.g. ${settings.slug}${settings.country === 'UG' ? '.co.ug' : '.co.za'} (optional upgrade)`}
-          </p>
-          <p className="text-xs text-[#64748B]">
-            Domain registration, DNS/SSL setup ({formatMoney(DOMAIN_SETUP_FEE[settings.country], settings.country)}), and managed hosting must be paid upfront before provisioning.
-          </p>
-        </button>
-      </div>
-
-      {/* Step selector tabs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Simple 4-step bar */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             id: 'themes' as StudioStep,
             num: '1',
-            title: 'Themes & storefront',
+            title: '1. Look & design',
             meta: selectedTheme.name,
-            done: true,
+            done: false,
             icon: Sparkles,
           },
           {
             id: 'domain' as StudioStep,
             num: '2',
-            title: isExisting
-              ? 'Connect existing site'
-              : isVanity
-                ? 'Vanity domain & upfront fee'
-                : 'Free subdomain address',
+            title: '2. Web address',
             meta: isExisting
-              ? savedExistingHost || 'Enter domain to connect'
+              ? savedExistingHost || 'Use your own site'
               : isVanity
                 ? upfrontStatus === 'paid'
                   ? `${cfg.selectedDomain} · Paid`
-                  : `${cfg.selectedDomain} · Payment due`
-                : freeSubdomain,
+                  : cfg.selectedDomain
+                : 'Free link included',
             done: addressReady,
             icon: Globe,
           },
           {
             id: 'hosting' as StudioStep,
             num: '3',
-            title: 'Hosting & DNS',
-            meta: cfg.hostingCreated
-              ? `Created · PHP ${cfg.phpVersion}`
-              : 'Optional managed hosting',
+            title: '3. Hosting',
+            meta: cfg.hostingCreated ? 'Ready' : isVanity ? 'Optional upgrade' : 'Included free',
             done: cfg.hostingCreated,
             icon: Server,
           },
           {
             id: 'wordpress' as StudioStep,
             num: '4',
-            title: 'Customize & plugins',
-            meta: cfg.wordpressInstalled ? selectedTheme.name : 'Theme studio & export',
+            title: '4. Customize & export',
+            meta: `${completedCount}/3 steps done`,
             done: cfg.wordpressInstalled,
             icon: Activity,
           },
@@ -1427,22 +1308,22 @@ export const SiteLaunchView: React.FC<SiteLaunchViewProps> = ({
               onClick={() => setStep(item.id)}
               className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                 active
-                  ? 'bg-white border-[#0F5C4D]'
+                  ? 'bg-white border-[#0F5C4D] ring-1 ring-[#0F5C4D]/15'
                   : 'bg-white border-[#E4E7EC] hover:border-[#CBD5E1]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`text-xs font-semibold flex items-center gap-1.5 ${
-                    active ? 'text-[#0F5C4D]' : 'text-[#64748B]'
+                    active ? 'text-[#0F5C4D]' : 'text-[#334155]'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  {item.title}
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{item.title}</span>
                 </span>
-                {item.done && item.id !== 'themes' && <CheckCircle2 className="w-4 h-4 text-[#0F5C4D]" />}
+                {item.done && <CheckCircle2 className="w-4 h-4 text-[#0F5C4D] shrink-0" />}
               </div>
-              <p className="text-xs text-[#64748B] mt-1 font-mono-num truncate">{item.meta}</p>
+              <p className="text-xs text-[#64748B] mt-1 truncate">{item.meta}</p>
             </button>
           );
         })}
@@ -1511,37 +1392,22 @@ export const SiteLaunchView: React.FC<SiteLaunchViewProps> = ({
                 </p>
               </div>
               <div className="flex flex-wrap gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('wordpress')}
-                  className="min-h-[40px] px-5 py-2 text-xs font-semibold text-white bg-[#0F5C4D] hover:bg-[#0B4A3E] rounded-lg cursor-pointer whitespace-nowrap"
-                >
-                  Customize
-                </button>
                 {onOpenSitePreview && (
                   <button
                     type="button"
                     onClick={onOpenSitePreview}
-                    className="min-h-[40px] px-4 py-2 text-xs font-medium text-[#0F172A] bg-white border border-[#D0D5DD] hover:border-[#0F5C4D] rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-5 py-2 text-xs font-semibold text-white bg-[#0F5C4D] hover:bg-[#0B4A3E] rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
-                    Preview store
+                    Preview website
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={async () => {
-                    try {
-                      const filename = await downloadWordPressThemeZip(data, activeVibe);
-                      onNotify(`Downloaded theme package: ${filename}`);
-                    } catch {
-                      onNotify('Could not package theme ZIP. Try again.');
-                    }
-                  }}
-                  className="min-h-[40px] px-4 py-2 text-xs font-medium text-[#475569] bg-white border border-[#E4E7EC] hover:border-[#0F5C4D] rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  onClick={() => setStep('wordpress')}
+                  className="min-h-[40px] px-4 py-2 text-xs font-medium text-[#0F172A] bg-white border border-[#D0D5DD] hover:border-[#0F5C4D] rounded-lg cursor-pointer whitespace-nowrap"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  Export ZIP
+                  Customize look
                 </button>
               </div>
             </div>
@@ -1844,9 +1710,81 @@ export const SiteLaunchView: React.FC<SiteLaunchViewProps> = ({
         </div>
       )}
 
-      {/* STEP 1: UNIFIED CUSTOM DOMAIN CARD (Connect existing | Search & order domain | Transfer in) */}
+      {/* STEP 2: WEB ADDRESS */}
       {step === 'domain' && (
-        <div className="bg-white border border-[#E4E7EC] rounded-xl overflow-hidden divide-y divide-[#E4E7EC]">
+        <div className="space-y-4">
+          {/* Choose web address type */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('subdomain')}
+              className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-1.5 ${
+                !isVanity && !isExisting
+                  ? 'bg-[#EAF3F1]/45 border-[#0F5C4D]'
+                  : 'bg-white border-[#E4E7EC] hover:border-[#CBD5E1]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#0F5C4D]">Included free</span>
+                <span className="font-mono-num text-sm font-semibold text-[#0F5C4D]">
+                  {formatMoney(0, settings.country)}
+                </span>
+              </div>
+              <p className="text-sm font-semibold text-[#0F172A]">Free web address</p>
+              <p className="text-xs font-mono-num text-[#475569] truncate">https://{freeSubdomain}</p>
+              <p className="text-xs text-[#64748B]">Ready to share immediately with no setup fee.</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('existing_site')}
+              className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-1.5 ${
+                isExisting
+                  ? 'bg-[#EAF3F1]/45 border-[#0F5C4D]'
+                  : 'bg-white border-[#E4E7EC] hover:border-[#CBD5E1]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#0F5C4D]">Bring your own</span>
+                <span className="font-mono-num text-sm font-semibold text-[#0F5C4D]">
+                  {formatMoney(0, settings.country)}
+                </span>
+              </div>
+              <p className="text-sm font-semibold text-[#0F172A]">Use my existing website</p>
+              <p className="text-xs font-mono-num text-[#475569] truncate">
+                {savedExistingHost ? `https://${savedExistingHost}` : 'your-website.co.za'}
+              </p>
+              <p className="text-xs text-[#64748B]">Keep your current site and connect your booking links.</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('vanity_domain')}
+              className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-1.5 ${
+                isVanity
+                  ? 'bg-[#EAF3F1]/45 border-[#0F5C4D]'
+                  : 'bg-white border-[#E4E7EC] hover:border-[#CBD5E1]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#0F172A]">Optional upgrade</span>
+                <span className="font-mono-num text-sm font-semibold text-[#0F172A]">
+                  From {formatMoney(vanityBreakdown.total, settings.country)}
+                </span>
+              </div>
+              <p className="text-sm font-semibold text-[#0F172A]">Get my own domain name</p>
+              <p className="text-xs font-mono-num text-[#475569] truncate">
+                {hasOwnDomain && isVanity
+                  ? `https://${cfg.selectedDomain}`
+                  : `e.g. ${settings.slug}${settings.country === 'UG' ? '.co.ug' : '.co.za'}`}
+              </p>
+              <p className="text-xs text-[#64748B]">
+                Includes registration, setup ({formatMoney(DOMAIN_SETUP_FEE[settings.country], settings.country)}), and hosting.
+              </p>
+            </button>
+          </div>
+
+          <div className="bg-white border border-[#E4E7EC] rounded-xl overflow-hidden divide-y divide-[#E4E7EC]">
           <div className="p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -2215,7 +2153,7 @@ export const SiteLaunchView: React.FC<SiteLaunchViewProps> = ({
                       onClick={() => setStep('hosting')}
                       className="px-4 py-2 text-xs font-semibold text-[#0F172A] bg-white border border-[#E4E7EC] hover:border-[#0F5C4D] rounded-lg cursor-pointer"
                     >
-                      Next: Enhance hosting &amp; DNS
+                      Next: Hosting
                     </button>
                   </div>
                 </div>
@@ -2764,16 +2702,17 @@ export const SiteLaunchView: React.FC<SiteLaunchViewProps> = ({
           )}
             </div>
           )}
+          </div>
         </div>
       )}
 
-      {/* STEP 2: ENHANCE HOSTING & DNS */}
+      {/* STEP 3: HOSTING */}
       {step === 'hosting' && (
         <div className="bg-white border border-[#E4E7EC] rounded-xl p-6 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-[#0F172A]">
-                Enhance hosting account &amp; DNS
+                Hosting &amp; DNS settings
               </h2>
               <p className="text-xs text-[#64748B] mt-0.5">
                 Configure the site container and DNS records for{' '}
@@ -2943,31 +2882,61 @@ export const SiteLaunchView: React.FC<SiteLaunchViewProps> = ({
               onClick={() => setStep('domain')}
               className="px-3.5 py-2 text-xs font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
             >
-              Back to domains
+              Back to web address
             </button>
             <button
               type="button"
               onClick={() => setStep('wordpress')}
               className="px-4 py-2 text-xs font-semibold text-white bg-[#0F5C4D] hover:bg-[#0B4A3E] rounded-lg cursor-pointer"
             >
-              Next: WordPress &amp; theme
+              Next: Customize &amp; export
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 3: WORDPRESS + THEME */}
+      {/* STEP 4: CUSTOMIZE & EXPORT */}
       {step === 'wordpress' && (
         <div className="space-y-6">
+          <div className="bg-white border border-[#E4E7EC] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[#0F172A]">Website files &amp; backups</p>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Only needed if you or a web developer want to install this look on your own hosting.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  downloadWordPressThemeZip(data, activeVibe)
+                    .then((name) => onNotify(`Downloaded ${name}.`))
+                    .catch(() => onNotify('Could not build theme ZIP.'));
+                }}
+                className="px-3.5 py-2 text-xs font-medium text-[#0F5C4D] bg-[#EAF3F1] hover:bg-[#DCECE8] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download theme (.zip)
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadBlueprint}
+                className="px-3.5 py-2 text-xs font-medium text-[#0F172A] bg-white border border-[#E4E7EC] hover:border-[#D0D5DD] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export setup (JSON)
+              </button>
+            </div>
+          </div>
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             {/* Left config column */}
             <div className="xl:col-span-7 bg-white border border-[#E4E7EC] rounded-xl p-6 space-y-6">
               <div>
                 <h2 className="text-base font-semibold text-[#0F172A]">
-                  Pick a {copy.sectorLabel} starter theme
+                  Pick a {copy.sectorLabel} look
                 </h2>
                 <p className="text-xs text-[#64748B] mt-0.5">
-                  Automatically installed after Enhance deploys WordPress core on{' '}
+                  Preview how your site looks on{' '}
                   <span className="font-mono-num text-[#0F172A]">{displayDomain}</span>.
                 </p>
               </div>

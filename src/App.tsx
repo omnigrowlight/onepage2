@@ -1617,85 +1617,85 @@ export default function App() {
         activeRole === 'owner'
           ? {
               id: 'checklist',
-              label: 'Launch checklist',
+              label: 'Get started',
               icon: CheckSquare,
-              tabs: [{ id: 'checklist', label: 'Launch checklist' }],
+              tabs: [{ id: 'checklist', label: 'Get started' }],
             }
           : {
               id: 'wizard',
-              label: 'Workspace home',
+              label: 'Home',
               icon: CheckSquare,
-              tabs: [{ id: 'wizard', label: 'Workspace home' }],
+              tabs: [{ id: 'wizard', label: 'Home' }],
             },
         {
           id: 'intake_hub',
-          label: 'Forms & intake',
+          label: 'Admissions & links',
           icon: UserPlus,
           tabs: [
-            { id: 'intake', label: isCustomSectorTpl && tplTerm ? `${tplTerm.bookingLabel} form` : 'Enrolment form' },
-            { id: 'share', label: 'Share & QR' },
-            { id: 'import', label: 'Import CSV' },
+            { id: 'intake', label: isCustomSectorTpl && tplTerm ? `${tplTerm.bookingLabel} form` : 'Application form' },
+            { id: 'share', label: 'Share link & QR' },
+            { id: 'import', label: 'Import learners' },
           ],
         },
         {
           id: 'crm_hub',
-          label: isCustomSectorTpl && tplTerm ? `${tplTerm.customerLabel}s & orders` : 'Orders & bookings',
+          label: isCustomSectorTpl && tplTerm ? `${tplTerm.customerLabel}s & orders` : 'Learners & classes',
           icon: Kanban,
           tabs: [
-            { id: 'crm', label: isCustomSectorTpl && tplTerm ? `${tplTerm.customerLabel} approvals` : 'Approvals & pipeline' },
-            { id: 'attendance', label: 'Class attendance' },
-            { id: 'reservations', label: 'Events & reservations' },
+            { id: 'crm', label: isCustomSectorTpl && tplTerm ? `${tplTerm.customerLabel} approvals` : 'Applications' },
+            { id: 'attendance', label: 'Attendance' },
+            { id: 'reservations', label: 'Events & groups' },
             { id: 'memberships', label: 'Memberships' },
           ],
         },
         {
           id: 'finance_hub',
-          label: 'Finance',
+          label: 'Money',
           icon: Receipt,
           tabs: [
-            { id: 'invoices', label: isCustomSectorTpl && tplTerm ? tplTerm.invoiceLabel : 'Invoices & AR' },
-            { id: 'customer_ledger', label: 'Customer credits' },
+            { id: 'invoices', label: isCustomSectorTpl && tplTerm ? tplTerm.invoiceLabel : 'Invoices' },
+            { id: 'customer_ledger', label: 'Store credit' },
             { id: 'billing_engine', label: 'Billing & tax' },
-            { id: 'embedded_finance', label: 'Embedded finance' },
-            { id: 'rewards', label: 'Rewards & eWallet' },
-            { id: 'payables', label: 'Expenses & bills' },
+            { id: 'embedded_finance', label: 'Cards & transfers' },
+            { id: 'rewards', label: 'Loyalty & vouchers' },
+            { id: 'payables', label: 'Bills & expenses' },
             { id: 'finance_intel', label: 'Reports' },
           ],
         },
         {
           id: 'docs_hub',
-          label: 'Content & docs',
+          label: 'Documents',
           icon: FileSignature,
           tabs: [
-            { id: 'docs', label: 'Docs & signing' },
-            { id: 'kyc', label: 'KYC & VerifyNow' },
-            { id: 'contracts', label: 'Contracts' },
-            { id: 'card_studio', label: 'Card & ID studio' },
-            { id: 'dam', label: 'Templates & media' },
-            { id: 'ai', label: 'AI workbench' },
+            { id: 'docs', label: 'Forms to sign' },
+            { id: 'kyc', label: 'ID checks' },
+            { id: 'contracts', label: 'Agreements' },
+            { id: 'card_studio', label: 'ID cards & tickets' },
+            { id: 'dam', label: 'Files & photos' },
+            { id: 'ai', label: 'Smart helper' },
           ],
         },
         {
           id: 'web_hub',
-          label: 'Online Store',
+          label: 'Website & shop',
           icon: Globe,
           tabs: [
-            { id: 'site', label: 'Themes & site' },
-            { id: 'integrations', label: 'Apps & Woo' },
+            { id: 'site', label: 'Website design' },
+            { id: 'integrations', label: 'Connected apps' },
           ],
         },
         {
           id: 'portals_hub',
-          label: 'Customers & portals',
+          label: 'Parent portal',
           icon: ShieldCheck,
-          tabs: [{ id: 'portals', label: 'Customer portals' }],
+          tabs: [{ id: 'portals', label: 'Parent portal' }],
         },
         {
           id: 'settings_hub',
           label: 'Settings',
           icon: Settings,
           tabs: [
-            { id: 'config_wizards', label: 'Setup wizards' },
+            { id: 'config_wizards', label: 'Setup guides' },
             { id: 'setup', label: isCustomSectorTpl && tplName ? `${tplName.split('&')[0].trim()} setup` : 'School setup' },
             { id: 'plans', label: 'Plan & usage' },
             ...(saasUser?.role === 'super_admin'
@@ -1711,85 +1711,85 @@ export default function App() {
         activeRole === 'owner'
           ? {
               id: 'checklist',
-              label: 'Launch checklist',
+              label: 'Get started',
               icon: CheckSquare,
-              tabs: [{ id: 'checklist', label: 'Launch checklist' }],
+              tabs: [{ id: 'checklist', label: 'Get started' }],
             }
           : {
               id: 'wizard',
-              label: 'Workspace home',
+              label: 'Home',
               icon: CheckSquare,
-              tabs: [{ id: 'wizard', label: 'Workspace home' }],
+              tabs: [{ id: 'wizard', label: 'Home' }],
             },
         {
           id: 'intake_hub',
-          label: 'Forms & intake',
+          label: 'Bookings & links',
           icon: UserPlus,
           tabs: [
             { id: 'intake', label: isCustomSectorTpl && tplTerm ? `${tplTerm.bookingLabel} form` : 'Booking form' },
-            { id: 'share', label: 'Share & QR' },
-            { id: 'import', label: 'Import contacts' },
+            { id: 'share', label: 'Share link & QR' },
+            { id: 'import', label: 'Import customers' },
           ],
         },
         {
           id: 'clients_hub',
-          label: isCustomSectorTpl && tplTerm ? `${getSectorCopy(data.settings).customerLabelPlural} & orders` : 'Orders & bookings',
+          label: isCustomSectorTpl && tplTerm ? `${getSectorCopy(data.settings).customerLabelPlural} & orders` : 'Clients & bookings',
           icon: Kanban,
           tabs: [
-            { id: 'crm', label: isCustomSectorTpl && tplTerm ? `${tplTerm.customerLabel} approvals` : 'Approvals & pipeline' },
-            { id: 'schedule', label: isCustomSectorTpl && tplTerm ? getSectorCopy(data.settings).scheduleHeading : 'Appointments' },
-            { id: 'reservations', label: isCustomSectorTpl && tplTerm ? tplTerm.resourceLabel : 'Events & reservations' },
+            { id: 'crm', label: isCustomSectorTpl && tplTerm ? `${tplTerm.customerLabel} approvals` : 'Requests & clients' },
+            { id: 'schedule', label: isCustomSectorTpl && tplTerm ? getSectorCopy(data.settings).scheduleHeading : 'Calendar' },
+            { id: 'reservations', label: isCustomSectorTpl && tplTerm ? tplTerm.resourceLabel : 'Events & groups' },
             { id: 'memberships', label: 'Memberships' },
           ],
         },
         {
           id: 'finance_hub',
-          label: 'Finance',
+          label: 'Money',
           icon: Receipt,
           tabs: [
             { id: 'chairs', label: 'Team & commissions' },
-            { id: 'customer_ledger', label: 'Customer credits' },
-            { id: 'billing_engine', label: isCustomSectorTpl && tplTerm ? tplTerm.invoiceLabel : 'Billing & tax' },
-            { id: 'embedded_finance', label: 'Embedded finance' },
-            { id: 'rewards', label: 'Discounts & eWallet' },
-            { id: 'payables', label: 'Expenses & bills' },
+            { id: 'customer_ledger', label: 'Store credit' },
+            { id: 'billing_engine', label: isCustomSectorTpl && tplTerm ? tplTerm.invoiceLabel : 'Invoices & tax' },
+            { id: 'embedded_finance', label: 'Cards & transfers' },
+            { id: 'rewards', label: 'Loyalty & vouchers' },
+            { id: 'payables', label: 'Bills & expenses' },
             { id: 'finance_intel', label: 'Reports' },
           ],
         },
         {
           id: 'docs_hub',
-          label: 'Content & docs',
+          label: 'Documents',
           icon: FileSignature,
           tabs: [
-            { id: 'docs', label: 'Docs & signing' },
-            { id: 'kyc', label: 'KYC & VerifyNow' },
-            { id: 'contracts', label: 'Contracts' },
-            { id: 'card_studio', label: 'Card & ID studio' },
-            { id: 'dam', label: 'Templates & media' },
-            { id: 'ai', label: 'AI workbench' },
+            { id: 'docs', label: 'Forms to sign' },
+            { id: 'kyc', label: 'ID checks' },
+            { id: 'contracts', label: 'Agreements' },
+            { id: 'card_studio', label: 'ID cards & tickets' },
+            { id: 'dam', label: 'Files & photos' },
+            { id: 'ai', label: 'Smart helper' },
           ],
         },
         {
           id: 'web_hub',
-          label: 'Online Store',
+          label: 'Website & shop',
           icon: Globe,
           tabs: [
-            { id: 'site', label: 'Themes & site' },
-            { id: 'integrations', label: 'Apps & Woo' },
+            { id: 'site', label: 'Website design' },
+            { id: 'integrations', label: 'Connected apps' },
           ],
         },
         {
           id: 'portals_hub',
-          label: 'Customers & portals',
+          label: 'Client portal',
           icon: ShieldCheck,
-          tabs: [{ id: 'portals', label: 'Customer portals' }],
+          tabs: [{ id: 'portals', label: 'Client portal' }],
         },
         {
           id: 'settings_hub',
           label: 'Settings',
           icon: Settings,
           tabs: [
-            { id: 'config_wizards', label: 'Setup wizards' },
+            { id: 'config_wizards', label: 'Setup guides' },
             { id: 'setup', label: getSectorCopy(data.settings).setupMenuLabel },
             { id: 'plans', label: 'Plan & usage' },
             ...(saasUser?.role === 'super_admin'
@@ -2197,7 +2197,7 @@ export default function App() {
                 className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F172A] bg-white border border-[#E4E7EC] hover:border-[#0F5C4D] hover:text-[#0F5C4D] rounded-lg whitespace-nowrap cursor-pointer"
               >
                 <Globe className="w-3.5 h-3.5" />
-                View online store
+                Preview website
               </button>
             )}
             {portalsEnabled && (
@@ -2234,7 +2234,7 @@ export default function App() {
           {/* Sub-tab bar when the active hub merges multiple modules */}
           {currentHub.tabs.length > 1 && (
             <div className="no-print mb-6 flex items-center justify-between gap-4 border-b border-[#E4E7EC] overflow-x-auto overflow-y-hidden">
-              <div className="flex items-center gap-1" role="tablist" aria-label={`${currentHub.label} views`}>
+              <div className="flex items-center gap-1 shrink-0" role="tablist" aria-label={`${currentHub.label} views`}>
                 {currentHub.tabs.map((sub) => {
                   const isActive = activeTab === sub.id;
                   return (
@@ -2244,7 +2244,7 @@ export default function App() {
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => navigate(sub.id)}
-                      className={`px-3.5 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap cursor-pointer transition-colors ${
+                      className={`px-3.5 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                         isActive
                           ? 'border-[#0F5C4D] text-[#0F5C4D] font-semibold'
                           : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
@@ -2255,16 +2255,6 @@ export default function App() {
                   );
                 })}
               </div>
-              {currentHub.id === 'web_hub' && siteEnabled && (
-                <button
-                  type="button"
-                  onClick={openSitePreview}
-                  className="mb-1.5 px-3 py-1.5 text-xs font-semibold text-[#0F5C4D] bg-[#EAF3F1] hover:bg-[#DCECE8] rounded-lg whitespace-nowrap cursor-pointer shrink-0 inline-flex items-center gap-1.5"
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  Open WP mockup
-                </button>
-              )}
             </div>
           )}
 
@@ -2724,21 +2714,21 @@ export default function App() {
           },
           {
             id: 'crm',
-            label: 'CRM',
+            label: isSchool ? 'Applicants' : 'Clients',
             icon: Kanban,
             active: activeTab === 'crm',
             onClick: () => navigate('crm'),
           },
           {
             id: 'daily',
-            label: isSchool ? 'Roll' : 'Bookings',
+            label: isSchool ? 'Attendance' : 'Calendar',
             icon: CalendarCheck,
             active: activeTab === middleTab || (!isSchool && activeTab === 'reservations'),
             onClick: () => navigate(middleTab),
           },
           {
             id: 'money',
-            label: isSchool ? 'Fees' : 'Billing',
+            label: isSchool ? 'Fees' : 'Money',
             icon: Receipt,
             active:
               activeTab === 'invoices' ||
